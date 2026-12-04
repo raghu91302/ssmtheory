@@ -1,5 +1,9 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Trapped-Node Baryons 3D</title>
-<meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -50,7 +54,8 @@ tr.tot td{font-weight:600;border-bottom:2px solid var(--ink)}
 .fail{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);padding:20px;text-align:center}
 @media(max-width:760px){main{grid-template-columns:minmax(0,1fr);height:auto}.stage{height:58svh}aside{border-left:0;border-top:1px solid var(--line)}}
 </style>
-
+</head>
+<body>
 <header id="hdr">
   <h1>Baryons as a trapped node</h1>
   <p class="sub">The FCC cell of the Selection–Stitch Model, one baryon at a time, drawn to scale with no perspective: every length on screen is true relative to the bond length L. Drag to turn, scroll or pinch to zoom.</p>
@@ -61,7 +66,7 @@ tr.tot td{font-weight:600;border-bottom:2px solid var(--ink)}
     <canvas id="gl"></canvas>
     <div class="scale" id="scale">L<i id="bar"></i></div>
     <div class="tools">
-      <button id="bLat" aria-pressed="true">Surrounding lattice</button>
+      <button id="bLat" aria-pressed="true">FCC cell: shown</button>
       <button id="bSpin" aria-pressed="true">Auto-rotate</button>
       <button id="bReset">Reset view</button>
     </div>
@@ -101,7 +106,7 @@ if(R){
 R.setPixelRatio(Math.min(devicePixelRatio,2));R.setClearColor(0xffffff,1);
 const L2=new THREE.CSS2DRenderer();L2.domElement.style.cssText='position:absolute;inset:0;pointer-events:none';stage.appendChild(L2.domElement);
 const scene=new THREE.Scene();
-const FH=3.1;const cam=new THREE.OrthographicCamera(-1,1,1,-1,-50,50);
+const FH=3.9,FW=3.9;let mode=0;const ZM=[1,1];const cam=new THREE.OrthographicCamera(-1,1,1,-1,-50,50);
 const ctl=new THREE.OrbitControls(cam,cv);ctl.enableDamping=true;ctl.minZoom=.5;ctl.maxZoom=5;
 scene.add(new THREE.HemisphereLight(0xffffff,0xd9d6d2,0.85));
 const sun=new THREE.DirectionalLight(0xffffff,0.55);sun.position.set(3,5,4);scene.add(sun);
@@ -127,11 +132,19 @@ cell.add(dashed(T,A,RB,mat('#8a8784')));
 const vM=mat('#2b2a29');[A,Bv,Cv,Dv].forEach(p=>cell.add(ball(p,RN,vM)));
 cell.add(ball(T,RN,mat('#f2b705',{emissive:'#6b4f00',emissiveIntensity:.25})));
 cell.add(label('A · anchor',A,V(-.05,-.16,0)));cell.add(label('T',T,V(.1,.1,0)));
-const lat=new THREE.Group();scene.add(lat);
-const latM=mat('#dcd9d5'),latB=new THREE.MeshBasicMaterial({color:0xdedbd7});
-const pts=[];for(let x=-2;x<=3;x++)for(let y=-2;y<=3;y++)for(let z=-2;z<=3;z++){if((x+y+z)%2)continue;const p=V(x,y,z);if(p.distanceTo(T)<2.05&&!TET.has(key(p)))pts.push(p);}
-pts.forEach(p=>lat.add(ball(p,RN,latM)));
-pts.forEach((p,i)=>pts.slice(i+1).forEach(q=>{if(Math.abs(p.distanceToSquared(q)-2)<1e-6)lat.add(rod(p,q,RB*.5,latB));}));
+const latM=mat('#dcd9d5'),latB=new THREE.MeshBasicMaterial({color:0xd9d6d2}),cubeM=new THREE.LineBasicMaterial({color:0xb8b4af});
+const latNodes={};
+function lattice(keep,cubes){
+  const g=new THREE.Group(),pts=[];
+  for(let x=0;x<=2;x++)for(let y=0;y<=2;y++)for(let z=0;z<=2;z++){if(Math.abs(x+y+z)%2)continue;const p=V(x,y,z);if(keep(p)&&!TET.has(key(p)))pts.push(p);}
+  pts.forEach(p=>{const b=ball(p,RN,latM);b.userData.k=key(p);g.add(b);(latNodes[key(p)]=latNodes[key(p)]||[]).push(b);});
+  const all=pts.concat([A,Bv,Cv,Dv]);
+  all.forEach((p,i)=>all.slice(i+1).forEach(q=>{if(Math.abs(p.distanceToSquared(q)-2)<1e-6&&!(TET.has(key(p))&&TET.has(key(q))))g.add(rod(p,q,RB*.5,latB));}));
+  if(cubes){const e=[];for(const a of[0,2])for(const b of[0,2]){e.push(0,a,b,2,a,b,a,0,b,a,2,b,a,b,0,a,b,2);}
+    const cg=new THREE.BufferGeometry();cg.setAttribute('position',new THREE.Float32BufferAttribute(e,3));g.add(new THREE.LineSegments(cg,cubeM));}
+  return g;
+}
+const latBlock=lattice(()=>true,true);scene.add(latBlock);const CC=V(1,1,1);
 
 // per-baryon spokes
 let dyn=new THREE.Group();scene.add(dyn);
@@ -139,12 +152,13 @@ const verts=[Bv,Cv,Dv],vn=['B','C','D'];
 function build(i){
   scene.remove(dyn);dyn.traverse(o=>{if(o.geometry)o.geometry.dispose();});dyn=new THREE.Group();scene.add(dyn);
   const q=B[i][1];
+  Object.values(latNodes).flat().forEach(b=>b.visible=true);
   [...q].forEach((f,k)=>{
     const v=verts[k],m=mat(COL[f]);
     if(f==='s'){const dir=v.clone().sub(T).normalize();let n=dir.clone().cross(V(0,0,1));if(n.length()<.1)n=dir.clone().cross(V(1,0,0));n.normalize().multiplyScalar(.04);
       dyn.add(rod(T.clone().add(n),v.clone().add(n),RB,m));dyn.add(rod(T.clone().sub(n),v.clone().sub(n),RB,m));}
     else dyn.add(rod(T,v,RB,m));
-    if(f==='c'){NN.forEach(u=>{const p=v.clone().add(u);if(TET.has(key(p)))return;dyn.add(rod(v,p,RB,m));dyn.add(ball(p,RN,mat('#ffd2a8')));});}
+    if(f==='c'){NN.forEach(u=>{const p=v.clone().add(u);if(TET.has(key(p)))return;(latNodes[key(p)]||[]).forEach(b=>b.visible=false);dyn.add(rod(v,p,RB,m));dyn.add(ball(p,RN,mat('#ffd2a8')));});}
     dyn.add(ball(v,RN,m));
     dyn.add(label(vn[k]+' · '+f,v,V(.08,.15,0)));
   });
@@ -176,19 +190,21 @@ function panel(i){
     <li><span class="sw" style="background:linear-gradient(${COL.s} 0 35%,transparent 35% 65%,${COL.s} 65%)"></span><span>s: a doubled spoke, +288 electron masses.</span></li>
     <li><span class="sw" style="background:${COL.c}"></span><span>c: the vertex commits its 9 outer bonds, +2592.</span></li>
    </ul>
-   <p class="note">All nodes and bonds are drawn at one size; the gap between the two bonds of a doubled spoke is for visibility only. Masses from the baryon paper's rules (B1)–(B5); measured values PDG and LHCb. Charge = total winding − 1.</p>`;
+   <p class="note">One conventional FCC cell (outlined): 8 corner and 6 face-centre nodes. The defect's void ABCD is one of its eight tetrahedral voids; a charm quark's outer bonds reach the neighbouring cells. All nodes and bonds are drawn at one size; the gap between the two bonds of a doubled spoke is for visibility only. Masses from the baryon paper's rules (B1)–(B5); measured values PDG and LHCb. Charge = total winding − 1.</p>`;
 }
 chips.addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)build(+b.dataset.i);});
-const home=()=>{cam.position.copy(T).add(V(.87,.5,0).normalize().multiplyScalar(4));cam.zoom=1;cam.updateProjectionMatrix();ctl.target.copy(T);ctl.update();};
+const home=()=>{cam.position.copy(CC).add(V(.87,.5,0).normalize().multiplyScalar(4));cam.zoom=ZM[mode];cam.updateProjectionMatrix();ctl.target.copy(CC);ctl.update();};
 let spin=!matchMedia('(prefers-reduced-motion: reduce)').matches;
 const bar=document.getElementById('bar');
 const bS=document.getElementById('bSpin'),bL=document.getElementById('bLat');
 bS.setAttribute('aria-pressed',String(spin));
 bS.onclick=()=>{spin=!spin;bS.setAttribute('aria-pressed',String(spin));};
-bL.onclick=()=>{lat.visible=!lat.visible;bL.setAttribute('aria-pressed',String(lat.visible));};
+const LBL=['FCC cell: shown','FCC cell: hidden'];
+const setMode=m=>{mode=m;latBlock.visible=m===0;bL.textContent=LBL[m];bL.setAttribute('aria-pressed',String(m===0));};
+bL.onclick=()=>setMode((mode+1)%2);setMode(0);
 document.getElementById('bReset').onclick=home;
 cv.addEventListener('pointerdown',()=>{spin=false;bS.setAttribute('aria-pressed','false');});
-const size=()=>{const w=stage.clientWidth,h=stage.clientHeight;R.setSize(w,h,false);L2.setSize(w,h);const a=w/h,fh=a<1?FH/a*.8:FH;cam.left=-fh*a/2;cam.right=fh*a/2;cam.top=fh/2;cam.bottom=-fh/2;cam.updateProjectionMatrix();
+const size=()=>{const w=stage.clientWidth,h=stage.clientHeight;R.setSize(w,h,false);L2.setSize(w,h);const a=w/h,fh=Math.max(FH,FW/a);cam.left=-fh*a/2;cam.right=fh*a/2;cam.top=fh/2;cam.bottom=-fh/2;cam.updateProjectionMatrix();
   document.documentElement.style.setProperty('--hh',document.getElementById('hdr').offsetHeight+'px');};
 const ro=new ResizeObserver(size);ro.observe(stage);ro.observe(document.getElementById('hdr'));
 home();size();
@@ -197,3 +213,5 @@ const m=/^#b(\d+)$/.exec(location.hash);build(m&&B[+m[1]]?+m[1]:0);
 }
 }
 </script>
+</body>
+</html>
