@@ -1,0 +1,199 @@
+<title>Trapped-Node Baryons 3D</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a figure from a physics paper, made interactive
+   IDEA the paper's cell figure, turned in the hand: one defect, one baryon at a time
+   PICTURE the WebGL cell: void, trapped node, anchor, three quark spokes, doubled and saturated bonds
+   COLOUR white ground, ink #14110f, quark hues u blue, d teal, s magenta, c orange, gold node
+   TYPE Spectral 600 for names + Inter for text
+   LAYOUT laptop: chips across the top, cell left, reading panel right; phone: chips, cell, panel stacked */
+:root{color-scheme:light;--bg:#ffffff;--ink:#14110f;--mute:#5d5a57;--line:#e3e1de;--soft:#f5f4f2;--u:#1d4ed8;--d:#0e9f8f;--s:#c0267a;--c:#e8710a;--node:#f2b705;--acc:#1d2bd8}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+header{padding:18px max(4vw,16px,env(safe-area-inset-right,0px)) 10px max(4vw,16px,env(safe-area-inset-left,0px))}
+h1{font:600 clamp(26px,3.4vw,38px)/1.08 Spectral,Georgia,serif;letter-spacing:-.02em;margin:0 0 4px}
+.sub{color:var(--mute);margin:0 0 12px;max-width:70ch}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:500 15px Inter,sans-serif;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:7px 13px;min-height:38px;cursor:pointer}
+.chip:hover{border-color:#b9b6b2}
+.chip[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.chip.pred{border-style:dashed}
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:0;height:calc(100% - var(--hh,150px));min-height:520px;border-top:1px solid var(--line)}
+.stage{position:relative;min-height:420px}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.lab{font:600 13px Inter,sans-serif;color:var(--ink);background:rgba(255,255,255,.85);padding:1px 6px;border-radius:4px;white-space:nowrap;pointer-events:none}
+.tools{position:absolute;left:max(2vw,12px);bottom:12px;display:flex;gap:6px;flex-wrap:wrap}
+.tools button{font:500 13px Inter,sans-serif;background:#fff;border:1px solid var(--line);border-radius:6px;padding:6px 10px;min-height:34px;cursor:pointer;color:var(--ink)}
+.tools button[aria-pressed=true]{background:var(--soft);border-color:#b9b6b2}
+aside{border-left:1px solid var(--line);padding:18px 20px 24px;overflow-y:auto}
+.name{font:600 34px/1.05 Spectral,Georgia,serif;margin:0}
+.quarks{font:600 22px Spectral,serif;margin:4px 0 2px;letter-spacing:.02em}
+.meta{color:var(--mute);margin:0 0 14px}
+.tag{display:inline-block;font:600 12px Inter,sans-serif;padding:2px 8px;border-radius:999px;background:#fff1e3;color:#9a4300;margin-left:6px;vertical-align:middle}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+td{padding:6px 0;border-bottom:1px solid var(--line)}
+td:last-child{text-align:right;white-space:nowrap}
+tr.tot td{font-weight:600;border-bottom:2px solid var(--ink)}
+.big{display:flex;gap:18px;flex-wrap:wrap;margin:16px 0 6px}
+.big div{flex:1 1 7em}
+.big b{display:block;font:600 26px/1.1 Spectral,serif;white-space:nowrap}
+.big span{color:var(--mute);font-size:13px}
+.legend{margin:18px 0 0;padding:0;list-style:none;font-size:14px}
+.legend li{display:flex;gap:10px;align-items:flex-start;padding:5px 0}
+.sw{flex:0 0 26px;height:6px;border-radius:3px;margin-top:8px}
+.note{color:var(--mute);font-size:13px;margin-top:14px}
+.scale{position:absolute;right:max(2vw,12px);top:12px;font:500 13px Inter,sans-serif;color:var(--ink);background:rgba(255,255,255,.9);padding:4px 8px;border-radius:6px;pointer-events:none}
+.scale i{display:block;height:6px;border:2px solid var(--ink);border-top:0;margin-top:3px}
+.fail{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);padding:20px;text-align:center}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr);height:auto}.stage{height:58svh}aside{border-left:0;border-top:1px solid var(--line)}}
+</style>
+
+<header id="hdr">
+  <h1>Baryons as a trapped node</h1>
+  <p class="sub">The FCC cell of the Selection–Stitch Model, one baryon at a time, drawn to scale with no perspective: every length on screen is true relative to the bond length L. Drag to turn, scroll or pinch to zoom.</p>
+  <div class="chips" id="chips"></div>
+</header>
+<main>
+  <div class="stage" id="stage">
+    <canvas id="gl"></canvas>
+    <div class="scale" id="scale">L<i id="bar"></i></div>
+    <div class="tools">
+      <button id="bLat" aria-pressed="true">Surrounding lattice</button>
+      <button id="bSpin" aria-pressed="true">Auto-rotate</button>
+      <button id="bReset">Reset view</button>
+    </div>
+  </div>
+  <aside id="panel"></aside>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/renderers/CSS2DRenderer.js"></script>
+<script>
+{
+const ME=0.51099895;
+const COL={u:'#1d4ed8',d:'#0e9f8f',s:'#c0267a',c:'#e8710a'};
+const WIND={u:1,d:0,s:0,c:1};
+// name, quarks on spokes B,C,D, J^P, spin energy from N (electron masses), measured MeV (null = not observed), note
+const B=[
+ ['p','uud','½⁺',0,938.272,'The nucleon count: 13 units × 144 − 36.'],
+ ['n','udd','½⁺',0,939.565,'Same count as the proton; one less winding.'],
+ ['Λ','uds','½⁺',0,1115.683,'One doubled spoke. Spin as in the nucleon, so it measures the strange step.'],
+ ['Σ⁺','uus','½⁺',144,1189.37,'The light pair has spin 1.'],
+ ['Ξ⁰','uss','½⁺',84,1314.86,'Two doubled spokes.'],
+ ['Ω⁻','sss','³⁄₂⁺',468,1672.45,'Every valence spoke doubled; no fourth is possible.'],
+ ['Λc⁺','udc','½⁺',0,2286.46,'One saturated vertex: nine outer bonds committed.'],
+ ['Ξcc⁺⁺','ucc','½⁺',168.48,3621.55,'Two saturated vertices.'],
+ ['Ωcc⁺','scc','½⁺',226.08,3725.9,'Observed by LHCb in 2026; model 3.3% high.'],
+ ['Ωccc⁺⁺','ccc','³⁄₂⁺',375.84,null,'Not yet observed. Lattice QCD: 4.73–4.80 GeV.']
+];
+const cnt=q=>1836+288*[...q].filter(x=>x==='s').length+2592*[...q].filter(x=>x==='c').length;
+const chips=document.getElementById('chips');
+chips.innerHTML=B.map((b,i)=>`<button class="chip${b[4]===null?' pred':''}" data-i="${i}" aria-pressed="false">${b[0]}</button>`).join('');
+
+const stage=document.getElementById('stage'),cv=document.getElementById('gl');
+let R;
+try{R=new THREE.WebGLRenderer({canvas:cv,antialias:true});}catch(e){stage.insertAdjacentHTML('beforeend','<div class="fail">This view needs WebGL, which this browser has turned off.</div>');}
+if(R){
+R.setPixelRatio(Math.min(devicePixelRatio,2));R.setClearColor(0xffffff,1);
+const L2=new THREE.CSS2DRenderer();L2.domElement.style.cssText='position:absolute;inset:0;pointer-events:none';stage.appendChild(L2.domElement);
+const scene=new THREE.Scene();
+const FH=3.1;const cam=new THREE.OrthographicCamera(-1,1,1,-1,-50,50);
+const ctl=new THREE.OrbitControls(cam,cv);ctl.enableDamping=true;ctl.minZoom=.5;ctl.maxZoom=5;
+scene.add(new THREE.HemisphereLight(0xffffff,0xd9d6d2,0.85));
+const sun=new THREE.DirectionalLight(0xffffff,0.55);sun.position.set(3,5,4);scene.add(sun);
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+const A=V(0,0,0),Bv=V(1,1,0),Cv=V(1,0,1),Dv=V(0,1,1),T=V(.5,.5,.5);
+const NN=[];for(const x of[-1,0,1])for(const y of[-1,0,1])for(const z of[-1,0,1]){const a=[x,y,z].map(Math.abs).sort().join();if(a==='0,1,1')NN.push(V(x,y,z));}
+const key=v=>[v.x,v.y,v.z].map(Math.round).join();
+const TET=new Set([A,Bv,Cv,Dv].map(key));
+const RN=.065,RB=.02;
+const mat=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.45,metalness:.05},o));
+const ball=(p,r,m)=>{const s=new THREE.Mesh(new THREE.SphereGeometry(r,24,16),m);s.position.copy(p);return s;};
+const rod=(a,b,r,m)=>{const d=b.clone().sub(a),L=d.length();const g=new THREE.CylinderGeometry(r,r,L,14);const k=new THREE.Mesh(g,m);k.position.copy(a).add(b).multiplyScalar(.5);k.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());return k;};
+const dashed=(a,b,r,m,n=9)=>{const g=new THREE.Group();for(let i=0;i<n;i++){const t0=i/n,t1=(i+.55)/n;g.add(rod(a.clone().lerp(b,t0),a.clone().lerp(b,t1),r,m));}return g;};
+const label=(t,p,off)=>{const d=document.createElement('div');d.className='lab';d.textContent=t;const o=new THREE.CSS2DObject(d);o.position.copy(p).add(off||V(0,.13,0));return o;};
+
+// fixed cell: void faces, edges, anchor, trapped node, context lattice
+const cell=new THREE.Group();scene.add(cell);
+const fg=new THREE.BufferGeometry().setFromPoints([A,Bv,Cv,A,Bv,Dv,A,Cv,Dv,Bv,Cv,Dv]);fg.computeVertexNormals();
+cell.add(new THREE.Mesh(fg,new THREE.MeshBasicMaterial({color:0x9ecae1,transparent:true,opacity:.16,side:THREE.DoubleSide,depthWrite:false})));
+const edgeM=mat('#3c3a38');
+[[A,Bv],[A,Cv],[A,Dv],[Bv,Cv],[Bv,Dv],[Cv,Dv]].forEach(([a,b])=>cell.add(rod(a,b,RB,edgeM)));
+cell.add(dashed(T,A,RB,mat('#8a8784')));
+const vM=mat('#2b2a29');[A,Bv,Cv,Dv].forEach(p=>cell.add(ball(p,RN,vM)));
+cell.add(ball(T,RN,mat('#f2b705',{emissive:'#6b4f00',emissiveIntensity:.25})));
+cell.add(label('A · anchor',A,V(-.05,-.16,0)));cell.add(label('T',T,V(.1,.1,0)));
+const lat=new THREE.Group();scene.add(lat);
+const latM=mat('#dcd9d5'),latB=new THREE.MeshBasicMaterial({color:0xdedbd7});
+const pts=[];for(let x=-2;x<=3;x++)for(let y=-2;y<=3;y++)for(let z=-2;z<=3;z++){if((x+y+z)%2)continue;const p=V(x,y,z);if(p.distanceTo(T)<2.05&&!TET.has(key(p)))pts.push(p);}
+pts.forEach(p=>lat.add(ball(p,RN,latM)));
+pts.forEach((p,i)=>pts.slice(i+1).forEach(q=>{if(Math.abs(p.distanceToSquared(q)-2)<1e-6)lat.add(rod(p,q,RB*.5,latB));}));
+
+// per-baryon spokes
+let dyn=new THREE.Group();scene.add(dyn);
+const verts=[Bv,Cv,Dv],vn=['B','C','D'];
+function build(i){
+  scene.remove(dyn);dyn.traverse(o=>{if(o.geometry)o.geometry.dispose();});dyn=new THREE.Group();scene.add(dyn);
+  const q=B[i][1];
+  [...q].forEach((f,k)=>{
+    const v=verts[k],m=mat(COL[f]);
+    if(f==='s'){const dir=v.clone().sub(T).normalize();let n=dir.clone().cross(V(0,0,1));if(n.length()<.1)n=dir.clone().cross(V(1,0,0));n.normalize().multiplyScalar(.04);
+      dyn.add(rod(T.clone().add(n),v.clone().add(n),RB,m));dyn.add(rod(T.clone().sub(n),v.clone().sub(n),RB,m));}
+    else dyn.add(rod(T,v,RB,m));
+    if(f==='c'){NN.forEach(u=>{const p=v.clone().add(u);if(TET.has(key(p)))return;dyn.add(rod(v,p,RB,m));dyn.add(ball(p,RN,mat('#ffd2a8')));});}
+    dyn.add(ball(v,RN,m));
+    dyn.add(label(vn[k]+' · '+f,v,V(.08,.15,0)));
+  });
+  panel(i);
+  [...chips.children].forEach(c=>c.setAttribute('aria-pressed',String(+c.dataset.i===i)));
+  try{history.replaceState(null,'','#b'+i);}catch(e){}
+}
+function panel(i){
+  const [nm,q,jp,spin,meas,note]=B[i];const ns=[...q].filter(x=>x==='s').length,nc=[...q].filter(x=>x==='c').length;
+  const W=[...q].reduce((a,f)=>a+WIND[f],0),Q=W-1,M=cnt(q)+spin,mev=M*ME;
+  const qs=[...q].map(f=>`<span style="color:${COL[f]}">${f}</span>`).join('');
+  const dev=meas?((mev-meas)/meas*100):null;
+  const rows=[['Nucleon count, 13 × 144 − 36','1836'],ns?[`Strange: ${ns} × 2K² = ${ns} × 288`,'+'+288*ns]:null,nc?[`Charm: ${nc} × 9 × 2K² = ${nc} × 2592`,'+'+2592*nc]:null,['Spin energy, from the nucleon',(spin>=0?'+':'')+(+spin.toFixed(1))]].filter(Boolean);
+  document.getElementById('panel').innerHTML=`
+   <p class="name">${nm}${meas===null?'<span class="tag">prediction</span>':''}</p>
+   <p class="quarks">${qs}</p>
+   <p class="meta">J<sup>P</sup> = ${jp} · charge ${Q>0?'+':''}${Q} (total winding ${W})</p>
+   <table>${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}
+   <tr class="tot"><td>Model, electron masses</td><td>${(+M.toFixed(1)).toLocaleString('en-US')}</td></tr></table>
+   <div class="big"><div><b>${mev.toFixed(1)}</b><span>model, MeV</span></div>
+   <div><b>${meas?meas.toFixed(1):'4734–4796'}</b><span>${meas?'measured, MeV':'lattice QCD, MeV'}</span></div>
+   <div><b>${dev===null?'+6–8%':(dev>0?'+':'')+dev.toFixed(Math.abs(dev)<0.1?2:1)+'%'}</b><span>${dev===null?'above lattice':'difference'}</span></div></div>
+   <p>${note}</p>
+   <table><tr><td>Lattice bond, tetrahedron edge, charm outer bond</td><td>L</td></tr><tr><td>Spoke from T to a vertex (single or doubled)</td><td>√6⁄4 L = 0.612 L</td></tr></table>
+   <ul class="legend">
+    <li><span class="sw" style="background:#f2b705"></span><span>Trapped node T in the tetrahedral void ABCD.</span></li>
+    <li><span class="sw" style="background:repeating-linear-gradient(90deg,#8a8784 0 6px,transparent 6px 10px)"></span><span>Anchor spoke to A: the defect's link to the bulk.</span></li>
+    <li><span class="sw" style="background:linear-gradient(90deg,${COL.u} 50%,${COL.d} 50%)"></span><span>u, d: a single valence spoke, winding 1 or 0.</span></li>
+    <li><span class="sw" style="background:linear-gradient(${COL.s} 0 35%,transparent 35% 65%,${COL.s} 65%)"></span><span>s: a doubled spoke, +288 electron masses.</span></li>
+    <li><span class="sw" style="background:${COL.c}"></span><span>c: the vertex commits its 9 outer bonds, +2592.</span></li>
+   </ul>
+   <p class="note">All nodes and bonds are drawn at one size; the gap between the two bonds of a doubled spoke is for visibility only. Masses from the baryon paper's rules (B1)–(B5); measured values PDG and LHCb. Charge = total winding − 1.</p>`;
+}
+chips.addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)build(+b.dataset.i);});
+const home=()=>{cam.position.copy(T).add(V(.87,.5,0).normalize().multiplyScalar(4));cam.zoom=1;cam.updateProjectionMatrix();ctl.target.copy(T);ctl.update();};
+let spin=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+const bar=document.getElementById('bar');
+const bS=document.getElementById('bSpin'),bL=document.getElementById('bLat');
+bS.setAttribute('aria-pressed',String(spin));
+bS.onclick=()=>{spin=!spin;bS.setAttribute('aria-pressed',String(spin));};
+bL.onclick=()=>{lat.visible=!lat.visible;bL.setAttribute('aria-pressed',String(lat.visible));};
+document.getElementById('bReset').onclick=home;
+cv.addEventListener('pointerdown',()=>{spin=false;bS.setAttribute('aria-pressed','false');});
+const size=()=>{const w=stage.clientWidth,h=stage.clientHeight;R.setSize(w,h,false);L2.setSize(w,h);const a=w/h,fh=a<1?FH/a*.8:FH;cam.left=-fh*a/2;cam.right=fh*a/2;cam.top=fh/2;cam.bottom=-fh/2;cam.updateProjectionMatrix();
+  document.documentElement.style.setProperty('--hh',document.getElementById('hdr').offsetHeight+'px');};
+const ro=new ResizeObserver(size);ro.observe(stage);ro.observe(document.getElementById('hdr'));
+home();size();
+const m=/^#b(\d+)$/.exec(location.hash);build(m&&B[+m[1]]?+m[1]:0);
+(function loop(){requestAnimationFrame(loop);if(spin){const o=cam.position.clone().sub(ctl.target);o.applyAxisAngle(V(0,1,0),.0035);cam.position.copy(ctl.target).add(o);}ctl.update();const ppu=stage.clientHeight*cam.zoom/(cam.top-cam.bottom);bar.style.width=(Math.SQRT2*ppu).toFixed(1)+'px';R.render(scene,cam);L2.render(scene,cam);})();
+}
+}
+</script>
